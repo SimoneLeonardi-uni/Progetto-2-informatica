@@ -3,7 +3,9 @@ import torchvision.models as models
 
 
 class Model1(nn.Module):
+    # Modello di classificazione binaria basato su EfficientNet-B0.
     def __init__(self, pretrained=True):
+        # Inizializza la classe base di PyTorch (nn.Module).
         super(Model1, self).__init__()
 
         if pretrained:
@@ -14,7 +16,7 @@ class Model1(nn.Module):
             self.model = models.efficientnet_b0(weights=None)
 
 
-        # sostituisco la testa finale per adattare l'output a 2 classi con dropout
+        # Dropout p=0.5 per evitare overfitting: non facciamo dipendere la rete da pochi neuroni
         num_features = self.model.classifier[1].in_features 
         self.model.classifier = nn.Sequential(
             nn.Dropout(0.5),
@@ -22,4 +24,6 @@ class Model1(nn.Module):
         )
 
     def forward(self, x):
+        # Esegue il passaggio in avanti: prende un batch di immagini x
+        # e restituisce i logits per le 2 classi.
         return self.model(x)

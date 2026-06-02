@@ -1,13 +1,13 @@
 """
 2026_05_08
 
-Train file: trains the model on the blur dataset and saves it in a .pth file.
+File di training: allena il modello sul dataset blur e salva i pesi in un file .pth.
 
-Convolutional Neural Network (CNN) exercise for the
+Esercizio di Reti Neurali Convoluzionali (CNN) per il corso
 Programmazione avanzata ed intelligenza artificiale [146179]
-class at the University of Trento.
+dell'Università di Trento.
 
-Objective: Application of a CNN in a toy example
+Obiettivo: applicazione di una CNN in un esempio didattico
 """
 from pathlib import Path
 import sys
@@ -28,30 +28,31 @@ from progetto.inizializzazione_dataset import BlurDataloader, preprocess_data  #
 from progetto.dataaugmentation import get_augmentation_transform
 # importo la pipeline di augmentation per chiarezza (usata indirettamente da preprocess_data)
 
-answer = input("Enable data augmentation? (y/n): ").strip().lower()
+aug_answer = input("Enable data augmentation? (y/n): ").strip().lower()
 # chiedo se vogliamo augmentation
-use_augmentation = answer == 'y'
+use_augmentation = aug_answer == 'y'
 
 pretrained_answer = input("Use pretrained weights (ImageNet)? (y/n): ").strip().lower()
 # chiediamo se partire da pesi ImageNet per migliorare la convergenza iniziale
 use_pretrained = pretrained_answer == 'y'
 
-### step 1 - load blur dataset2
+### step 1 - carica il dataset blur
 
-# get paths
-base_path = Path(__file__).resolve().parent  # project folder path
+# ottengo i percorsi
+base_path = Path(__file__).resolve().parent  # percorso della cartella del progetto
 dataset_filepath = base_path / "dataset"
 
-# load data
+# carico i dati
 blur_dataloader = BlurDataloader(dataset_filepath)
 (x_train, y_train), (x_val, y_val), (x_test, y_test) = blur_dataloader.load_data()
 
-# Prepare DataLoaders
+### Preparazione dei DataLoader
 train_dataset = preprocess_data(x_train, y_train, training=True, augmentation=use_augmentation)
 val_dataset = preprocess_data(x_val, y_val, training=False, augmentation=False)
 test_dataset = preprocess_data(x_test, y_test, training=False, augmentation=False)
 
 train_loader = DataLoader(train_dataset, batch_size=64, shuffle=True)
+# Shuffle migliora la generalizzazione mescolando gli esempi
 val_loader = DataLoader(val_dataset, batch_size=64, shuffle=False)
 test_loader = DataLoader(test_dataset, batch_size=64, shuffle=False)
 
@@ -63,17 +64,19 @@ class_counts = np.bincount(y_train_np)
 total_samples = len(y_train_np)
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 class_weights = torch.tensor([total_samples / (len(class_counts) * count) for count in class_counts], dtype=torch.float32).to(device)
+# Dataset sbilanciato: CrossEntropy pesata per penalizzare la classe minoritaria
 
 print(f"Class distribution in training set:")
 print(f"  Sharp (0): {class_counts[0]} images ({100*class_counts[0]/total_samples:.1f}%)")
 print(f"  Blurred (1): {class_counts[1]} images ({100*class_counts[1]/total_samples:.1f}%)")
 print(f"Class weights: {class_weights.cpu().numpy()}\n")
 
-# define training setup
-# inizializzo modello, loss e ottimizzatore; lo scheduler regola lr se la val loss non migliora
+### Definizione delle impostazioni di training
+# inizializzo modello, loss e ottimizzatore; lo scheduler regola il learning rate se la validation loss non migliora
 model = Model2(pretrained=use_pretrained).to(device)
 loss_function = nn.CrossEntropyLoss(weight=class_weights)
 optimizer = optim.Adam(model.parameters(), lr=0.0001)
+# Riduciamo il learning rate quando la validation loss si blocca per aggiustamenti più fini
 scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=10, min_lr=1e-6)
 
 epochs = 200
@@ -93,13 +96,13 @@ for epoch in range(epochs):
     model.train() # imposto il modello in modalità train così dropout/bn si comportano correttamente
     epoch_loss = 0.0
     for images, labels in train_loader:
-        images, labels = images.to(device), labels.to(device) # sposto il batch sul device scelto per velocizzare
+        images, labels = images.to(device), labels.to(device)  # sposto il batch sul device scelto per velocizzare
 
-        ## Forward pass: ottengo logits e calcolo la loss per il batch corrente
+        ## Passaggio forward: ottengo logits e calcolo la loss per il batch corrente
         outputs = model(images)
         loss = loss_function(outputs, labels)
 
-        ## Backward pass: calcolo gradienti e aggiorno i pesi con Adam
+        ## Passaggio backward: calcolo i gradienti e aggiorno i pesi con Adam
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
@@ -145,7 +148,7 @@ for epoch in range(epochs):
     # faccio avanzare lo scheduler basato sulla val loss
     scheduler.step(avg_val_loss)
 
-    # controllo early stopping per fermare il training se non c'è miglioramento
+    # Early stopping: fermo il training se la validation loss non migliora (evitiamo overfitting)
     if early_stopping_counter >= early_stopping_patience:
         print(f"Early stopping at epoch {epoch+1}")
         break
@@ -154,7 +157,7 @@ training_end_time = time()
 training_time = training_end_time - training_start_time
 print(f"Training completed in {training_time:.4f} seconds")
 
-### step 3 - Save the Weights (State Dict)
+### step 3 - salvataggio dei pesi (state dict)
 model_filepath = base_path / "model2_blur.pth"
 if best_model_state is not None:
     # salvo lo stato del modello con la migliore val loss per riproducibilità
