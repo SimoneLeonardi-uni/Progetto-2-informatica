@@ -8,18 +8,18 @@ Programmazione avanzata ed intelligenza artificiale.
 Obiettivo: applicazione di una CNN in un esempio didattico — valutazione Model1
 """
 from pathlib import Path
-import sys
-
-if __package__ is None or __package__ == "":
-    sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import matplotlib.pyplot as plt
 import torch
 from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix, precision_recall_fscore_support
 from torch.utils.data import DataLoader
 
-from progetto.model1 import Model1
-from progetto.inizializzazione_dataset import BlurDataloader, preprocess_data
+try:
+    from progetto.dataaugmentation import BlurDataloader, preprocess_data
+    from progetto.model1 import Model1
+except ModuleNotFoundError:
+    from dataaugmentation import BlurDataloader, preprocess_data
+    from model1 import Model1
 
 
 ### 1. Carica i dati di test

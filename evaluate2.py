@@ -10,18 +10,18 @@ dell'Università di Trento.
 Obiettivo: applicazione di una CNN in un esempio didattico — confronto Modello 2
 """
 from pathlib import Path
-import sys
-
-if __package__ is None or __package__ == "":
-    sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import matplotlib.pyplot as plt
 import torch
 from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix, precision_recall_fscore_support
 from torch.utils.data import DataLoader
 
-from progetto.model2 import Model2
-from progetto.inizializzazione_dataset import BlurDataloader, preprocess_data
+try:
+    from progetto.dataaugmentation import BlurDataloader, preprocess_data
+    from progetto.model2 import Model2
+except ModuleNotFoundError:
+    from dataaugmentation import BlurDataloader, preprocess_data
+    from model2 import Model2
 
 
 ### 1. Carica i dati di test

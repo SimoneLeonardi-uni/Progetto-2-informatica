@@ -1,10 +1,6 @@
 
 from pathlib import Path
-import sys
 from time import time
-
-if __package__ is None or __package__ == "":
-    sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import torch
 import torch.nn as nn
@@ -13,10 +9,12 @@ from torch.optim.lr_scheduler import ReduceLROnPlateau
 import numpy as np
 from torch.utils.data import DataLoader
 
-from progetto.model1 import Model1  # model is defined here
-from progetto.inizializzazione_dataset import BlurDataloader, preprocess_data  # dataset is defined here
-from progetto.dataaugmentation import get_augmentation_transform
-# importo la pipeline di augmentation per chiarezza (usata indirettamente da preprocess_data)
+try:
+    from progetto.dataaugmentation import BlurDataloader, preprocess_data
+    from progetto.model1 import Model1  # model is defined here
+except ModuleNotFoundError:
+    from dataaugmentation import BlurDataloader, preprocess_data
+    from model1 import Model1  # model is defined here
 
 aug_answer = input("Enable data augmentation? (y/n): ").strip().lower()
 # chiedo se vogliamo augmentation
@@ -37,7 +35,7 @@ blur_dataloader = BlurDataloader(dataset_filepath)
 (x_train, y_train), (x_val, y_val), (x_test, y_test) = blur_dataloader.load_data()
 
 ### Preparazione dei DataLoader
-# preparo i dataset trasformando le immagini e applicando augmentation solo al train se richiesto (funzione preprocess_data in inizializzazione_dataset.py)
+# preparo i dataset trasformando le immagini e applicando augmentation solo al train se richiesto
 train_dataset = preprocess_data(x_train, y_train, training=True, augmentation=use_augmentation)
 val_dataset = preprocess_data(x_val, y_val, training=False, augmentation=False)
 test_dataset = preprocess_data(x_test, y_test, training=False, augmentation=False)
@@ -102,23 +100,10 @@ for epoch in range(epochs):
 
     model.eval()
     val_loss_sum = 0.0
-    first_batch_printed = False # flag per stampare solo la prima batch di validazione per debug
     with torch.no_grad():
         for images, labels in val_loader:
             images, labels = images.to(device), labels.to(device)
             outputs = model(images)
-            
-            # diagnostica: stampo logits/probabilità della prima batch per verificare la distribuzione
-            if epoch == 0 and not first_batch_printed:
-                probs = torch.softmax(outputs, dim=1)
-                print(f"\n[DIAGNOSTIC - EPOCH {epoch+1}, FIRST VAL BATCH]")
-                print(f"{'Sample':<8} {'Logit_0':<10} {'Logit_1':<10} {'Prob_0':<10} {'Prob_1':<10} {'True_Label':<12} {'Pred':<8}")
-                print("-" * 80)
-                for i in range(min(8, len(outputs))):
-                    pred_label = torch.argmax(probs[i]).item()
-                    print(f"{i:<8} {outputs[i, 0].item():<10.4f} {outputs[i, 1].item():<10.4f} {probs[i, 0].item():<10.4f} {probs[i, 1].item():<10.4f} {labels[i].item():<12} {pred_label:<8}")
-                first_batch_printed = True
-            
             loss = loss_function(outputs, labels)
             val_loss_sum += loss.item()
 

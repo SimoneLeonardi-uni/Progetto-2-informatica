@@ -10,11 +10,7 @@ dell'Università di Trento.
 Obiettivo: applicazione di una CNN in un esempio didattico
 """
 from pathlib import Path
-import sys
 from time import time
-
-if __package__ is None or __package__ == "":
-    sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 import torch
 import torch.nn as nn
@@ -23,10 +19,12 @@ from torch.optim.lr_scheduler import ReduceLROnPlateau
 from torch.utils.data import DataLoader
 import numpy as np
 
-from progetto.model2 import Model2  # second model is defined here
-from progetto.inizializzazione_dataset import BlurDataloader, preprocess_data  # dataset is defined here
-from progetto.dataaugmentation import get_augmentation_transform
-# importo la pipeline di augmentation per chiarezza (usata indirettamente da preprocess_data)
+try:
+    from progetto.dataaugmentation import BlurDataloader, preprocess_data
+    from progetto.model2 import Model2  # second model is defined here
+except ModuleNotFoundError:
+    from dataaugmentation import BlurDataloader, preprocess_data
+    from model2 import Model2  # second model is defined here
 
 aug_answer = input("Enable data augmentation? (y/n): ").strip().lower()
 # chiedo se vogliamo augmentation
@@ -111,23 +109,10 @@ for epoch in range(epochs):
 
     model.eval()
     val_loss_sum = 0.0
-    first_batch_printed = False
     with torch.no_grad():
         for images, labels in val_loader:
             images, labels = images.to(device), labels.to(device)
             outputs = model(images)
-            
-            # diagnostica: stampo logits/probabilità per controllare la distribuzione iniziale
-            if epoch == 0 and not first_batch_printed:
-                probs = torch.softmax(outputs, dim=1)
-                print(f"\n[DIAGNOSTIC - EPOCH {epoch+1}, FIRST VAL BATCH]")
-                print(f"{'Sample':<8} {'Logit_0':<10} {'Logit_1':<10} {'Prob_0':<10} {'Prob_1':<10} {'True_Label':<12} {'Pred':<8}")
-                print("-" * 80)
-                for i in range(min(8, len(outputs))):
-                    pred_label = torch.argmax(probs[i]).item()
-                    print(f"{i:<8} {outputs[i, 0].item():<10.4f} {outputs[i, 1].item():<10.4f} {probs[i, 0].item():<10.4f} {probs[i, 1].item():<10.4f} {labels[i].item():<12} {pred_label:<8}")
-                first_batch_printed = True
-            
             loss = loss_function(outputs, labels)
             val_loss_sum += loss.item()
 
